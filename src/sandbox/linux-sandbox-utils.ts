@@ -583,6 +583,9 @@ async function linuxGetMandatoryDenyPaths(
       [
         '--files',
         '--hidden',
+        // NUL-delimit output so nested paths under directories containing
+        // newlines are never split into broken fragments.
+        '--null',
         // INVARIANT: no file decides what is listed. An ignore file that names
         // a directory hides all beneath it, and a configuration file can add
         // any flag; both are files in or above the tree.

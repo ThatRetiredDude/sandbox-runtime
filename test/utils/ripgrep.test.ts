@@ -98,6 +98,45 @@ describe('ripGrep', () => {
     }
   })
 
+  it('splits on NUL when --null or -0 is passed, preserving embedded newlines', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rg-null-'))
+    try {
+      const okScript = join(dir, 'emit-nul.cjs')
+      writeFileSync(
+        okScript,
+        "process.stdout.write('dir\\nnewline/.bashrc\\0 leading space/.git/config\\0')",
+      )
+      for (const flag of ['--null', '-0']) {
+        const results = await ripGrep(
+          [flag],
+          dir,
+          new AbortController().signal,
+          { command: process.execPath, args: [okScript] },
+        )
+        expect(results).toEqual([
+          'dir\nnewline/.bashrc',
+          ' leading space/.git/config',
+        ])
+      }
+
+      const failScript = join(dir, 'emit-nul-fail.cjs')
+      writeFileSync(
+        failScript,
+        "process.stdout.write('a\\nb/.bashrc\\0partial\\nrecord'); process.stderr.write('err'); process.exitCode = 2",
+      )
+      const error: unknown = await ripGrep(
+        ['--null'],
+        dir,
+        new AbortController().signal,
+        { command: process.execPath, args: [failScript] },
+      ).catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(RipgrepError)
+      expect((error as RipgrepError).listed).toEqual(['a\nb/.bashrc'])
+    } finally {
+      rmSync(dir, { recursive: true })
+    }
+  })
+
   it('rejects on exit code > 1', () => {
     expect(
       ripGrep(['--invalid-flag-xyz'], '.', new AbortController().signal),

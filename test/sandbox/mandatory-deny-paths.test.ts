@@ -495,6 +495,7 @@ describe.if(isSupportedPlatform)(
             expect(wrapped).toContain('really-locked')
             expect(readFileSync(asked, 'utf8').split('\n')).toEqual(
               expect.arrayContaining([
+                '--null',
                 '--no-ignore',
                 '--no-config',
                 '--line-buffered',

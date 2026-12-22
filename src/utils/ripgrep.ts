@@ -24,8 +24,11 @@ export async function ripGrep(
   config: RipgrepConfig = { command: 'rg' },
 ): Promise<string[]> {
   const { command, args: commandArgs = [], argv0 } = config
+  const allArgs = [...commandArgs, ...args]
+  const nullDelimited = allArgs.includes('--null') || allArgs.includes('-0')
+  const delimiter = nullDelimited ? '\0' : '\n'
 
-  const child = spawn(command, [...commandArgs, ...args, target], {
+  const child = spawn(command, [...allArgs, target], {
     argv0,
     signal: abortSignal,
     timeout: 10_000,
@@ -42,16 +45,19 @@ export async function ripGrep(
   ])
 
   if (code === 0) {
-    return stdout.trim().split('\n').filter(Boolean)
+    // Do not trim() in NUL-delimited mode: paths may start/end with whitespace or newlines.
+    return (nullDelimited ? stdout : stdout.trim())
+      .split(delimiter)
+      .filter(Boolean)
   }
   if (code === 1) {
     // Exit code 1 means "no matches found" - this is normal
     return []
   }
-  // Whole lines only: killed, it can leave half of one.
+  // Whole records only: killed, it can leave half of one.
   throw new RipgrepError(
     `ripgrep failed with exit code ${code}: ${stderr}`,
-    stdout.split('\n').slice(0, -1).filter(Boolean),
+    stdout.split(delimiter).slice(0, -1).filter(Boolean),
     stderr,
   )
 }
